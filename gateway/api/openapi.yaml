@@ -1,0 +1,141 @@
+openapi: 3.0.3
+info:
+  title: ВышBuild
+  version: 1.0.0
+  description: Сдайте работу, затем запросите отчёты по тому же заданию.
+paths:
+  /submissions:
+    post:
+      tags: [Работы]
+      summary: Сдать работу и получить результат проверки
+      description: Выберите один файл до 10 МиБ. Непустой файл проходит проверку. Пустой файл сохраняется с отрицательным результатом.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [student_id, assignment_id, file]
+              properties:
+                student_id:
+                  type: string
+                  description: ID студента
+                  example: student-1
+                assignment_id:
+                  type: string
+                  description: ID задания
+                  example: hw3
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Работа сохранена и проверена
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [submission_id, artifact_id, submitted_at, report]
+                properties:
+                  submission_id:
+                    type: string
+                    example: sub123
+                  artifact_id:
+                    type: string
+                    example: file123
+                  submitted_at:
+                    type: string
+                    format: date-time
+                  report:
+                    $ref: '#/components/schemas/Report'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '413':
+          description: Превышен размер файла или запроса
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          $ref: '#/components/responses/Unavailable'
+        '504':
+          $ref: '#/components/responses/Timeout'
+  /assignments/{assignment_id}/reports:
+    get:
+      tags: [Работы]
+      summary: Получить все отчёты по заданию
+      parameters:
+        - name: assignment_id
+          in: path
+          required: true
+          description: ID задания
+          example: hw3
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Список отчётов. Если проверенных работ нет, вернётся пустой массив.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Report'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '502':
+          $ref: '#/components/responses/Unavailable'
+        '504':
+          $ref: '#/components/responses/Timeout'
+components:
+  schemas:
+    Report:
+      type: object
+      required: [submission_id, student_id, assignment_id, passed, details]
+      properties:
+        submission_id:
+          type: string
+          example: sub123
+        student_id:
+          type: string
+          example: student-1
+        assignment_id:
+          type: string
+          example: hw3
+        passed:
+          type: boolean
+          example: true
+        details:
+          type: string
+          example: файл непустой
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+        submission_id:
+          type: string
+          description: ID сдачи, если Store уже подтвердил сохранение
+        artifact_id:
+          type: string
+          description: ID файла, если Store уже подтвердил сохранение
+  responses:
+    Invalid:
+      description: Неверный формат запроса или отсутствуют обязательные данные
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unavailable:
+      description: Store или Build недоступен либо вернул ошибку
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Timeout:
+      description: Истекло время ожидания ответа сервиса
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

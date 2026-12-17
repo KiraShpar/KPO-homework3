@@ -1,0 +1,29 @@
+services:
+  store:
+    build: ./store
+    volumes:
+      - store_data:/data
+
+  build:
+    build: ./build
+    environment:
+      STORE_URL: http://store:8081
+    depends_on:
+      - store
+    volumes:
+      - build_data:/data
+
+  gateway:
+    build: ./gateway
+    ports:
+      - "8080:8080"
+    environment:
+      STORE_URL: http://store:8081
+      BUILD_URL: http://build:8082
+    depends_on:
+      - store
+      - build
+
+volumes:
+  store_data:
+  build_data:
